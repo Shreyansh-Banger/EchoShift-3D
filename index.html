@@ -1,0 +1,2416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>ECHOSHIFT 3D</title>
+    <meta name="description" content="An endless 3D tunnel parkour game with 90-degree world rotation, 6-second timeline crystal bridges, and past-echo avoidance." />
+    <meta property="og:title" content="ECHOSHIFT 3D" />
+    <meta property="og:description" content="An endless 3D tunnel parkour game with 90-degree world rotation, 6-second timeline crystal bridges, and past-echo avoidance." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      *, *::before, *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+
+      :root {
+        --bg-void: #04070f;
+        --surface-hud: rgba(6, 12, 24, 0.78);
+        --surface-overlay: rgba(4, 8, 18, 0.72);
+        --border-hairline: rgba(148, 163, 184, 0.16);
+        --border-cyan: rgba(34, 211, 238, 0.42);
+        --text-primary: #f8fafc;
+        --text-muted: #94a3b8;
+        --accent-cyan: #22d3ee;
+        --accent-rose: #fb7185;
+        --accent-amber: #f59e0b;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg-void);
+        color: var(--text-primary);
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Upper responsive WebGL stage */
+      #game-stage {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 45%, #091429 0%, #04070f 75%);
+        touch-action: none;
+      }
+
+      #game-stage canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+
+      /* 15px safe buffer above ad-slot */
+      #ad-safe-gap {
+        flex: 0 0 15px;
+        height: 15px;
+        width: 100%;
+        background: #03060c;
+        border-top: 1px solid rgba(148, 163, 184, 0.08);
+      }
+
+      /* Locked 60px bottom banner container */
+      #ad-slot {
+        flex: 0 0 60px;
+        height: 60px;
+        width: 100%;
+        background: #02050a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .ad-banner-frame {
+        width: 320px;
+        height: 50px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: rgba(15, 23, 42, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        color: rgba(148, 163, 184, 0.55);
+      }
+
+      /* Minimal HUD */
+      #hud {
+        position: absolute;
+        inset: 0 0 auto 0;
+        z-index: 10;
+        pointer-events: none;
+        padding: 16px 20px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        transition: opacity 180ms ease;
+      }
+
+      #hud.is-hidden {
+        opacity: 0;
+      }
+
+      .hud-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .hud-block.align-right {
+        align-items: flex-end;
+      }
+
+      .hud-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .hud-value {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(20px, 3.2vw, 28px);
+        font-weight: 700;
+        line-height: 1.05;
+        color: var(--text-primary);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+      }
+
+      .hud-sub {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .hud-center {
+        flex: 0 1 240px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding-top: 2px;
+      }
+
+      .shift-header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      #shift-timer-text {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        color: var(--accent-cyan);
+      }
+
+      .shift-track {
+        width: 100%;
+        max-width: 220px;
+        height: 4px;
+        background: rgba(148, 163, 184, 0.18);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      #shift-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #06b6d4, #67e8f9);
+        transform-origin: left center;
+        will-change: width;
+      }
+
+      .hud-right-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .multiplier-text {
+        font-family: 'Orbitron', sans-serif;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(20px, 3vw, 26px);
+        font-weight: 800;
+        color: var(--accent-cyan);
+        text-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+      }
+
+      #mute-btn {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        border: 1px solid var(--border-hairline);
+        background: var(--surface-hud);
+        color: var(--text-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+      }
+
+      #mute-btn:hover {
+        border-color: var(--border-cyan);
+        background: rgba(12, 22, 42, 0.9);
+      }
+
+      #mute-btn:active {
+        transform: scale(0.95);
+      }
+
+      #mute-btn:focus-visible,
+      .primary-btn:focus-visible {
+        outline: 2px solid var(--accent-cyan);
+        outline-offset: 2px;
+      }
+
+      /* Timeline Shift Banner & Screen Flash */
+      #shift-flash {
+        position: absolute;
+        inset: 0;
+        z-index: 8;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(circle at 50% 50%, rgba(34, 211, 238, 0.22) 0%, rgba(6, 182, 212, 0.04) 52%, transparent 75%);
+        transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      #shift-flash.active {
+        opacity: 1;
+        transition: opacity 60ms ease-out;
+      }
+
+      #shift-callout {
+        position: absolute;
+        top: 76px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        z-index: 12;
+        pointer-events: none;
+        opacity: 0;
+        font-family: 'Orbitron', sans-serif;
+        font-size: clamp(14px, 2.2vw, 18px);
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #cffafe;
+        text-shadow: 0 0 20px rgba(34, 211, 238, 0.65);
+        white-space: nowrap;
+        transition: opacity 280ms ease, transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      #shift-callout.active {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Transparent Overlays (Title & Game Over) */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at 50% 45%, rgba(4, 8, 18, 0.56) 0%, rgba(4, 7, 15, 0.82) 100%);
+        opacity: 1;
+        transition: opacity 200ms ease;
+      }
+
+      .overlay.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .overlay-card {
+        width: 100%;
+        max-width: 460px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 20px;
+      }
+
+      .game-title {
+        margin: 0;
+        font-family: 'Orbitron', sans-serif;
+        font-size: clamp(2.15rem, 6vw, 3.4rem);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        line-height: 1.05;
+        color: #f8fafc;
+        text-shadow: 0 0 32px rgba(34, 211, 238, 0.38);
+        text-wrap: balance;
+      }
+
+      .title-accent {
+        color: var(--accent-cyan);
+      }
+
+      .game-subtitle {
+        margin: 0;
+        max-width: 38ch;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #cbd5e1;
+      }
+
+      .controls-guide {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        padding: 14px 12px;
+        border-top: 1px solid var(--border-hairline);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .control-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .control-key {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent-cyan);
+      }
+
+      .control-desc {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .meta-row strong {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-primary);
+      }
+
+      .primary-btn {
+        appearance: none;
+        border: 1px solid rgba(103, 232, 249, 0.6);
+        background: linear-gradient(135deg, rgba(8, 145, 178, 0.92), rgba(6, 182, 212, 0.92));
+        color: #03111a;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 14px 32px;
+        min-height: 48px;
+        border-radius: 10px;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: 0 8px 28px rgba(6, 182, 212, 0.28);
+        transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, filter 150ms ease;
+      }
+
+      .primary-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.08);
+        box-shadow: 0 12px 34px rgba(34, 211, 238, 0.42);
+      }
+
+      .primary-btn:active {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      /* Game Over stats */
+      .gameover-heading {
+        margin: 0;
+        font-family: 'Orbitron', sans-serif;
+        font-size: clamp(1.6rem, 4.5vw, 2.35rem);
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: #f8fafc;
+      }
+
+      .crash-reason {
+        margin: 0;
+        font-size: 14px;
+        color: var(--accent-rose);
+        font-weight: 500;
+      }
+
+      .score-summary {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        padding: 16px 8px;
+        border-top: 1px solid var(--border-hairline);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .stat-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .stat-val {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .new-best-note {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: var(--accent-amber);
+      }
+
+      /* Subtle bottom-corner tap zone hints during first 4s of run */
+      #touch-hints {
+        position: absolute;
+        inset: auto 16px 14px 16px;
+        z-index: 9;
+        pointer-events: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: rgba(203, 213, 225, 0.55);
+        opacity: 0;
+        transition: opacity 400ms ease;
+      }
+
+      #touch-hints.visible {
+        opacity: 1;
+      }
+
+      /* WebGL fallback message */
+      #webgl-fallback {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        background: #04070f;
+        color: #cbd5e1;
+      }
+
+      @media (max-width: 520px) {
+        #hud {
+          padding: 12px 14px;
+          gap: 10px;
+        }
+        .controls-guide {
+          gap: 8px;
+          padding: 12px 6px;
+        }
+        .hud-center {
+          flex: 0 1 150px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #shift-flash,
+        #shift-callout,
+        .overlay,
+        .primary-btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-stage" aria-label="ECHOSHIFT 3D Game Viewport">
+      <!-- HUD -->
+      <header id="hud" class="is-hidden">
+        <div class="hud-block">
+          <span class="hud-label">SCORE</span>
+          <span id="score-val" class="hud-value">0</span>
+          <span class="hud-sub">BEST <span id="best-val-hud">0</span></span>
+        </div>
+
+        <div class="hud-center" aria-label="Timeline Shift Countdown">
+          <div class="shift-header">
+            <span>TIMELINE SHIFT</span>
+            <span id="shift-timer-text">6.0s</span>
+          </div>
+          <div class="shift-track">
+            <div id="shift-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-right-row">
+          <div class="hud-block align-right">
+            <span class="hud-label">LOOP</span>
+            <span id="mult-val" class="multiplier-text">x1</span>
+          </div>
+          <button id="mute-btn" type="button" aria-label="Toggle Audio" title="Mute / Unmute (M)">
+            <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="shift-flash"></div>
+      <div id="shift-callout">TIMELINE SHIFT</div>
+
+      <div id="touch-hints" aria-hidden="true">
+        <span>TAP LEFT · ROTATE CCW</span>
+        <span>TAP CENTER · JUMP</span>
+        <span>TAP RIGHT · ROTATE CW</span>
+      </div>
+
+      <!-- Title Overlay -->
+      <section id="title-overlay" class="overlay" aria-label="Title Screen">
+        <div class="overlay-card">
+          <h1 class="game-title">ECHO<span class="title-accent">SHIFT</span> 3D</h1>
+          <p class="game-subtitle">
+            Rotate gravity across four glass tunnel walls. Every 6 seconds, your previous path solidifies into a crystal bridge while a Past Echo hunts along your trail.
+          </p>
+
+          <div class="controls-guide">
+            <div class="control-item">
+              <span class="control-key">LEFT / A</span>
+              <span class="control-desc">Rotate 90° CCW</span>
+            </div>
+            <div class="control-item">
+              <span class="control-key">SPACE / CENTER</span>
+              <span class="control-desc">Jump</span>
+            </div>
+            <div class="control-item">
+              <span class="control-key">RIGHT / D</span>
+              <span class="control-desc">Rotate 90° CW</span>
+            </div>
+          </div>
+
+          <div id="title-best-row" class="meta-row" style="display:none;">
+            <span>Best Score</span>
+            <span aria-hidden="true">·</span>
+            <strong id="best-val-title">0</strong>
+          </div>
+
+          <button id="start-btn" class="primary-btn" type="button">START RUN</button>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-overlay" class="overlay is-hidden" aria-label="Game Over Screen">
+        <div class="overlay-card">
+          <h2 class="gameover-heading">TIMELINE FRACTURED</h2>
+          <p id="crash-reason-text" class="crash-reason">Lost in the abyss</p>
+
+          <div class="score-summary">
+            <div class="stat-cell">
+              <span class="stat-label">SCORE</span>
+              <span id="final-score" class="stat-val">0</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">MULTIPLIER</span>
+              <span id="final-mult" class="stat-val" style="color: var(--accent-cyan);">x1</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">BEST</span>
+              <span id="final-best" class="stat-val">0</span>
+            </div>
+          </div>
+
+          <div id="new-best-note" class="new-best-note" style="display:none;">NEW BEST SCORE</div>
+
+          <button id="restart-btn" class="primary-btn" type="button">TAP TO PLAY AGAIN</button>
+        </div>
+      </section>
+
+      <div id="webgl-fallback">
+        <div>
+          <h2 style="font-family:'Orbitron',sans-serif;color:#f8fafc;margin:0 0 8px;">WebGL Required</h2>
+          <p style="margin:0;font-size:14px;">Please enable hardware acceleration or use a WebGL-capable browser to play ECHOSHIFT 3D.</p>
+        </div>
+      </div>
+    </main>
+
+    <div id="ad-safe-gap" aria-hidden="true"></div>
+    <footer id="ad-slot" aria-label="Advertisement Banner Slot">
+      <div class="ad-banner-frame">320 × 50 AD SLOT</div>
+    </footer>
+
+    <script type="module">
+      import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/+esm';
+
+      // =========================================================================
+      // 1. CONSTANTS & STORAGE
+      // =========================================================================
+      const STORAGE_KEY = 'echoshift3d_best_score_v1';
+      const TUNNEL_R = 4.2;
+      const ORB_R = 0.46;
+      const CHUNK_LEN = 8.0;
+      const CHUNKS_AHEAD = 20;
+      const CHUNKS_BEHIND = 3;
+      const LOOP_DURATION = 6.0;
+      const GRAVITY = 40.0;
+      const JUMP_VEL = 16.4;
+      const BASE_SPEED = 25.0;
+      const MAX_SPEED = 46.0;
+      const BRIDGE_WIDTH = 2.6;
+
+      const STATE = {
+        TITLE: 'title',
+        PLAYING: 'playing',
+        SHATTER: 'shatter',
+        GAMEOVER: 'gameover',
+      };
+
+      // Pre-allocated math helpers (Zero GC inside render loop)
+      const _vec3A = new THREE.Vector3();
+      const _vec3B = new THREE.Vector3();
+      const _quat = new THREE.Quaternion();
+      const _euler = new THREE.Euler();
+      const _mat4 = new THREE.Matrix4();
+      const _scale = new THREE.Vector3();
+      const _color = new THREE.Color();
+
+      // DOM elements
+      const stageEl = document.getElementById('game-stage');
+      const hudEl = document.getElementById('hud');
+      const scoreEl = document.getElementById('score-val');
+      const bestHudEl = document.getElementById('best-val-hud');
+      const multEl = document.getElementById('mult-val');
+      const shiftTimerEl = document.getElementById('shift-timer-text');
+      const shiftFillEl = document.getElementById('shift-fill');
+      const shiftFlashEl = document.getElementById('shift-flash');
+      const shiftCalloutEl = document.getElementById('shift-callout');
+      const touchHintsEl = document.getElementById('touch-hints');
+      const titleOverlayEl = document.getElementById('title-overlay');
+      const titleBestRowEl = document.getElementById('title-best-row');
+      const bestTitleEl = document.getElementById('best-val-title');
+      const gameoverOverlayEl = document.getElementById('gameover-overlay');
+      const crashReasonEl = document.getElementById('crash-reason-text');
+      const finalScoreEl = document.getElementById('final-score');
+      const finalMultEl = document.getElementById('final-mult');
+      const finalBestEl = document.getElementById('final-best');
+      const newBestNoteEl = document.getElementById('new-best-note');
+      const startBtn = document.getElementById('start-btn');
+      const restartBtn = document.getElementById('restart-btn');
+      const muteBtn = document.getElementById('mute-btn');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const fallbackEl = document.getElementById('webgl-fallback');
+
+      let bestScore = 0;
+      try {
+        bestScore = Math.max(0, parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0);
+      } catch (_) {
+        bestScore = 0;
+      }
+
+      function syncBestDisplay() {
+        bestHudEl.textContent = String(bestScore);
+        bestTitleEl.textContent = String(bestScore);
+        titleBestRowEl.style.display = bestScore > 0 ? 'flex' : 'none';
+      }
+      syncBestDisplay();
+
+      // =========================================================================
+      // 2. WEB AUDIO SYNTHESIS ENGINE (Zero External Audio Files)
+      // =========================================================================
+      class SynthAudio {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.noiseBuf = null;
+          this.muted = false;
+          this.humOsc = null;
+          this.humGain = null;
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = this.muted ? 0 : 0.72;
+            this.master.connect(this.ctx.destination);
+            this.noiseBuf = this.buildNoiseBuffer(1.5);
+            this.initAmbientHum();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+
+        buildNoiseBuffer(durationSec) {
+          const sr = this.ctx.sampleRate;
+          const len = Math.floor(sr * durationSec);
+          const buf = this.ctx.createBuffer(1, len, sr);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99765 * b0 + white * 0.0990460;
+            b1 = 0.96300 * b1 + white * 0.2965164;
+            b2 = 0.57000 * b2 + white * 1.0526913;
+            data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
+          }
+          return buf;
+        }
+
+        initAmbientHum() {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.value = 55;
+          filter.type = 'lowpass';
+          filter.frequency.value = 140;
+          gain.gain.value = 0.0;
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.master);
+          osc.start();
+          this.humOsc = osc;
+          this.humGain = gain;
+        }
+
+        setHumLevel(active, speedRatio) {
+          if (!this.ctx || !this.humGain || !this.humOsc) return;
+          const now = this.ctx.currentTime;
+          const targetGain = active ? 0.045 : 0.0;
+          this.humGain.gain.setTargetAtTime(targetGain, now, 0.08);
+          this.humOsc.frequency.setTargetAtTime(52 + speedRatio * 34, now, 0.1);
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.03);
+          }
+          iconSoundOn.style.display = this.muted ? 'none' : 'block';
+          iconSoundOff.style.display = this.muted ? 'block' : 'none';
+        }
+
+        playRotateWhoosh(directionSign) {
+          if (this.muted || !this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+
+          // Filtered noise whoosh with stereo panner
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.value = 2.6;
+          filter.frequency.setValueAtTime(240, now);
+          filter.frequency.exponentialRampToValueAtTime(1450, now + 0.09);
+          filter.frequency.exponentialRampToValueAtTime(320, now + 0.24);
+
+          const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+          if (pan) {
+            pan.pan.setValueAtTime(directionSign * -0.75, now);
+            pan.pan.linearRampToValueAtTime(directionSign * 0.75, now + 0.22);
+          }
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.42, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+          src.connect(filter);
+          if (pan) {
+            filter.connect(pan);
+            pan.connect(gain);
+          } else {
+            filter.connect(gain);
+          }
+          gain.connect(this.master);
+          src.start(now);
+          src.stop(now + 0.26);
+
+          // Subtle tonal gravity shift thump
+          const osc = this.ctx.createOscillator();
+          const oscGain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(58, now + 0.14);
+          oscGain.gain.setValueAtTime(0.18, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(oscGain);
+          oscGain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+
+        playJump() {
+          if (this.muted || !this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.11);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+
+        playLand(onBridge) {
+          if (this.muted || !this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = onBridge ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(onBridge ? 880 : 190, now);
+          osc.frequency.exponentialRampToValueAtTime(onBridge ? 520 : 85, now + 0.08);
+          gain.gain.setValueAtTime(onBridge ? 0.12 : 0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+
+        playTimelineShift(loopMult) {
+          if (this.muted || !this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+
+          // Harmonic synth pulse (C5, G5, D6, B6 shimmer)
+          const baseFreq = 523.25 * Math.pow(1.03, Math.min(loopMult - 1, 6));
+          const ratios = [1, 1.5, 2.25, 3.0];
+
+          ratios.forEach((ratio, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(baseFreq * ratio, now + idx * 0.025);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * ratio * 1.015, now + 0.75);
+
+            gain.gain.setValueAtTime(0.001, now + idx * 0.025);
+            gain.gain.linearRampToValueAtTime(0.16 / (1 + idx * 0.35), now + idx * 0.025 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+            osc.connect(gain);
+            gain.connect(this.master);
+            osc.start(now + idx * 0.025);
+            osc.stop(now + 0.9);
+          });
+
+          // Deep harmonic pulse underneath
+          const sub = this.ctx.createOscillator();
+          const subGain = this.ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(130.81, now);
+          sub.frequency.exponentialRampToValueAtTime(65.4, now + 0.45);
+          subGain.gain.setValueAtTime(0.32, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          sub.connect(subGain);
+          subGain.connect(this.master);
+          sub.start(now);
+          sub.stop(now + 0.5);
+        }
+
+        playShatter() {
+          if (this.muted || !this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+
+          // Impact sub drop
+          const sub = this.ctx.createOscillator();
+          const subGain = this.ctx.createGain();
+          sub.type = 'sawtooth';
+          sub.frequency.setValueAtTime(140, now);
+          sub.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+          const subFilter = this.ctx.createBiquadFilter();
+          subFilter.type = 'lowpass';
+          subFilter.frequency.value = 260;
+          subGain.gain.setValueAtTime(0.45, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+          sub.connect(subFilter);
+          subFilter.connect(subGain);
+          subGain.connect(this.master);
+          sub.start(now);
+          sub.stop(now + 0.62);
+
+          // High-passed crystalline crackle burst
+          const nSrc = this.ctx.createBufferSource();
+          nSrc.buffer = this.noiseBuf;
+          const nFilter = this.ctx.createBiquadFilter();
+          nFilter.type = 'highpass';
+          nFilter.frequency.value = 1800;
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.38, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          nSrc.connect(nFilter);
+          nFilter.connect(nGain);
+          nGain.connect(this.master);
+          nSrc.start(now);
+          nSrc.stop(now + 0.36);
+
+          // Staggered glass/crystal shard partials
+          const shardFreqs = [1760, 2349, 2960, 3520, 4186, 4978, 5587];
+          shardFreqs.forEach((f, i) => {
+            const delay = i * 0.038 + Math.random() * 0.025;
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f * (0.94 + Math.random() * 0.12), now + delay);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.85, now + delay + 0.45);
+            g.gain.setValueAtTime(0.11, now + delay);
+            g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.48);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(now + delay);
+            osc.stop(now + delay + 0.5);
+          });
+        }
+      }
+
+      const audio = new SynthAudio();
+
+      // =========================================================================
+      // 3. THREE.JS RENDERER, SOFTWARE-WEBGL GUARD & STUDIO ENVIRONMENT
+      // =========================================================================
+      const isSoftwareGl = (() => {
+        try {
+          const probe = document.createElement('canvas').getContext('webgl2');
+          if (!probe) return true;
+          const ext = probe.getExtension('WEBGL_debug_renderer_info');
+          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+          const gpu = String(probe.getParameter(param));
+          probe.getExtension('WEBGL_lose_context')?.loseContext();
+          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        } catch (_) {
+          return true;
+        }
+      })();
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: !isSoftwareGl,
+          powerPreference: 'high-performance',
+        });
+      } catch (e) {
+        fallbackEl.style.display = 'flex';
+        throw e;
+      }
+
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = false;
+      stageEl.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+      });
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x04070f);
+      scene.fog = new THREE.FogExp2(0x04070f, 0.0145);
+
+      const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 220);
+
+      // Zero-dependency procedural studio environment map (replaces RoomEnvironment cleanly)
+      (function buildStudioEnv() {
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x050a18);
+        const panelGeo = new THREE.PlaneGeometry(10, 10);
+
+        const panels = [
+          { pos: [0, 8, 0], rot: [Math.PI / 2, 0, 0], color: 0x38bdf8, intensity: 3.2 },
+          { pos: [0, -8, 0], rot: [-Math.PI / 2, 0, 0], color: 0x1e293b, intensity: 1.4 },
+          { pos: [8, 0, 0], rot: [0, -Math.PI / 2, 0], color: 0x0ea5e9, intensity: 2.4 },
+          { pos: [-8, 0, 0], rot: [0, Math.PI / 2, 0], color: 0x6366f1, intensity: 2.2 },
+          { pos: [0, 0, -8], rot: [0, 0, 0], color: 0xe0f2fe, intensity: 2.8 },
+        ];
+        panels.forEach((p) => {
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color(p.color).multiplyScalar(p.intensity),
+          });
+          const mesh = new THREE.Mesh(panelGeo, mat);
+          mesh.position.set(...p.pos);
+          mesh.rotation.set(...p.rot);
+          envScene.add(mesh);
+        });
+
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+        pmrem.dispose();
+        panelGeo.dispose();
+        envScene.traverse((obj) => {
+          if (obj.isMesh) obj.material.dispose();
+        });
+      })();
+
+      // Three-point warm/cool lighting rig
+      const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.85);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff1e0, 1.35);
+      keyLight.position.set(6, 10, 8);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x22d3ee, 1.15);
+      rimLight.position.set(-8, -6, -12);
+      scene.add(rimLight);
+
+      const playerPointLight = new THREE.PointLight(0x22d3ee, 3.2, 18, 1.6);
+      scene.add(playerPointLight);
+
+      const echoPointLight = new THREE.PointLight(0xf43f5e, 0.0, 16, 1.6);
+      scene.add(echoPointLight);
+
+      // =========================================================================
+      // 4. PROCEDURAL TEXTURES & SHARED MATERIALS
+      // =========================================================================
+      function createGlassPanelTexture() {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // Deep smoked glass base
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#091529');
+        grad.addColorStop(0.5, '#060d1c');
+        grad.addColorStop(1, '#09162c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Subtle interior grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2;
+        const step = size / 4;
+        for (let i = 1; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * step, 0);
+          ctx.lineTo(i * step, size);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(0, i * step);
+          ctx.lineTo(size, i * step);
+          ctx.stroke();
+        }
+
+        // Crisp glowing chamfer border
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, size - 6, size - 6);
+
+        // Corner calibration ticks
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
+        const t = 18;
+        ctx.fillRect(10, 10, t, 3);
+        ctx.fillRect(10, 10, 3, t);
+        ctx.fillRect(size - 10 - t, 10, t, 3);
+        ctx.fillRect(size - 13, 10, 3, t);
+        ctx.fillRect(10, size - 13, t, 3);
+        ctx.fillRect(10, size - 10 - t, 3, t);
+        ctx.fillRect(size - 10 - t, size - 13, t, 3);
+        ctx.fillRect(size - 13, size - 10 - t, 3, t);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return tex;
+      }
+
+      function createContactHaloTexture(hexColor) {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+        g.addColorStop(0, hexColor);
+        g.addColorStop(0.45, hexColor.replace('1)', '0.38)'));
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const glassTex = createGlassPanelTexture();
+      const cyanHaloTex = createContactHaloTexture('rgba(34, 211, 238, 1)');
+
+      const wallGlassMat = new THREE.MeshPhysicalMaterial({
+        map: glassTex,
+        color: 0x7dd3fc,
+        roughness: 0.14,
+        metalness: 0.18,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        transparent: true,
+        opacity: isSoftwareGl ? 0.52 : 0.46,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+
+      const wallEdgeMat = new THREE.LineBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.72,
+      });
+
+      const railMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        emissive: 0x0891b2,
+        emissiveIntensity: 0.75,
+        metalness: 0.85,
+        roughness: 0.25,
+      });
+
+      // =========================================================================
+      // 5. COMPOSITE PROCEDURAL 3D MODELS (3-12 PARTS EACH)
+      // =========================================================================
+      function buildPlayerOrb() {
+        const group = new THREE.Group();
+
+        // 1. Plasma core
+        const core = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.24, 2),
+          new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            emissive: 0x22d3ee,
+            emissiveIntensity: 2.4,
+            roughness: 0.2,
+            metalness: 0.1,
+          })
+        );
+        group.add(core);
+
+        // 2. Outer optical containment shell
+        const shell = new THREE.Mesh(
+          new THREE.SphereGeometry(ORB_R, 28, 20),
+          new THREE.MeshPhysicalMaterial({
+            color: 0xa5f3fc,
+            roughness: 0.06,
+            metalness: 0.08,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            transmission: isSoftwareGl ? 0 : 0.88,
+            ior: 1.52,
+            thickness: 0.8,
+            transparent: true,
+            opacity: isSoftwareGl ? 0.38 : 0.92,
+            depthWrite: false,
+          })
+        );
+        shell.renderOrder = 4;
+        group.add(shell);
+
+        // 3. Primary titanium gyro ring
+        const gyroMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.92,
+          roughness: 0.16,
+          emissive: 0x0891b2,
+          emissiveIntensity: 0.35,
+        });
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.032, 12, 48), gyroMat);
+        group.add(ring1);
+
+        // 4. Secondary cyan energy ring
+        const ring2 = new THREE.Mesh(
+          new THREE.TorusGeometry(0.42, 0.022, 10, 40),
+          new THREE.MeshStandardMaterial({
+            color: 0x67e8f9,
+            emissive: 0x22d3ee,
+            emissiveIntensity: 1.8,
+            roughness: 0.25,
+            metalness: 0.6,
+          })
+        );
+        ring2.rotation.x = Math.PI / 3;
+        group.add(ring2);
+
+        // 5-8. Four equatorial stabilizer nodes
+        const nodeGeo = new THREE.OctahedronGeometry(0.068, 0);
+        const nodeMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 1.6,
+          metalness: 0.8,
+          roughness: 0.2,
+        });
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const node = new THREE.Mesh(nodeGeo, nodeMat);
+          node.position.set(Math.cos(a) * 0.52, Math.sin(a) * 0.52, 0);
+          ring1.add(node);
+        }
+
+        group.userData = { core, ring1, ring2 };
+        return group;
+      }
+
+      function buildPastEchoOrb() {
+        const group = new THREE.Group();
+
+        const core = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.24, 2),
+          new THREE.MeshStandardMaterial({
+            color: 0xffe4e6,
+            emissive: 0xf43f5e,
+            emissiveIntensity: 2.4,
+            roughness: 0.25,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0.82,
+          })
+        );
+        group.add(core);
+
+        const shell = new THREE.Mesh(
+          new THREE.SphereGeometry(ORB_R * 1.04, 24, 16),
+          new THREE.MeshPhysicalMaterial({
+            color: 0xfb7185,
+            roughness: 0.12,
+            metalness: 0.15,
+            clearcoat: 0.9,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false,
+          })
+        );
+        shell.renderOrder = 4;
+        group.add(shell);
+
+        const ring1 = new THREE.Mesh(
+          new THREE.TorusGeometry(0.54, 0.028, 10, 40),
+          new THREE.MeshStandardMaterial({
+            color: 0xfda4af,
+            emissive: 0xe11d48,
+            emissiveIntensity: 1.7,
+            transparent: true,
+            opacity: 0.78,
+            metalness: 0.75,
+            roughness: 0.2,
+          })
+        );
+        group.add(ring1);
+
+        const ring2 = new THREE.Mesh(
+          new THREE.TorusGeometry(0.64, 0.016, 8, 36),
+          new THREE.MeshBasicMaterial({
+            color: 0xfb7185,
+            transparent: true,
+            opacity: 0.5,
+          })
+        );
+        ring2.rotation.y = Math.PI / 2;
+        group.add(ring2);
+
+        group.userData = { core, ring1, ring2 };
+        group.visible = false;
+        return group;
+      }
+
+      const playerGroup = buildPlayerOrb();
+      scene.add(playerGroup);
+
+      const echoGroup = buildPastEchoOrb();
+      scene.add(echoGroup);
+
+      // Contact glow shadow/beacon beneath player orb on active floor
+      const contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.75, 1.75),
+        new THREE.MeshBasicMaterial({
+          map: cyanHaloTex,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+        })
+      );
+      contactShadow.renderOrder = 3;
+      scene.add(contactShadow);
+
+      // Timeline Shift Expanding Shockwave Ring
+      const shockwaveRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.0, 0.06, 12, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0x67e8f9,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      shockwaveRing.visible = false;
+      scene.add(shockwaveRing);
+
+      // =========================================================================
+      // 6. INFINITE TUNNEL CHUNKS & ABYSS GAP GENERATOR
+      // =========================================================================
+      const wallBoxGeo = new THREE.BoxGeometry(TUNNEL_R * 2, 0.16, CHUNK_LEN - 0.12);
+      const wallEdgesGeo = new THREE.EdgesGeometry(wallBoxGeo);
+      const railGeo = new THREE.BoxGeometry(0.18, 0.18, CHUNK_LEN);
+
+      const chunks = new Map();
+      let highestChunkGenerated = -1;
+
+      // Wall placement table for dir 0..3: 0=bottom(-Y), 1=right(+X), 2=top(+Y), 3=left(-X)
+      const WALL_SPECS = [
+        { pos: [0, -TUNNEL_R - 0.08], rotZ: 0 },
+        { pos: [TUNNEL_R + 0.08, 0], rotZ: Math.PI / 2 },
+        { pos: [0, TUNNEL_R + 0.08], rotZ: Math.PI },
+        { pos: [-TUNNEL_R - 0.08, 0], rotZ: -Math.PI / 2 },
+      ];
+
+      function buildChunkMesh(mask) {
+        const group = new THREE.Group();
+        const walls = [];
+
+        for (let d = 0; d < 4; d++) {
+          if (!mask[d]) continue;
+          const spec = WALL_SPECS[d];
+          const panel = new THREE.Mesh(wallBoxGeo, wallGlassMat);
+          panel.position.set(spec.pos[0], spec.pos[1], 0);
+          panel.rotation.z = spec.rotZ;
+          panel.renderOrder = 2;
+
+          const edge = new THREE.LineSegments(wallEdgesGeo, wallEdgeMat);
+          panel.add(edge);
+          group.add(panel);
+          walls.push(panel);
+        }
+
+        // 4 longitudinal corner rails so tunnel spatial perspective remains readable over abyss gaps
+        const corners = [
+          [-TUNNEL_R, -TUNNEL_R],
+          [TUNNEL_R, -TUNNEL_R],
+          [TUNNEL_R, TUNNEL_R],
+          [-TUNNEL_R, TUNNEL_R],
+        ];
+        for (let c = 0; c < 4; c++) {
+          const rail = new THREE.Mesh(railGeo, railMat);
+          rail.position.set(corners[c][0], corners[c][1], 0);
+          group.add(rail);
+        }
+
+        return group;
+      }
+
+      // Pattern state for widening abyss gaps
+      let lastFullAbyssIdx = -99;
+      let forcedFullAbyssRemaining = 0;
+
+      function decideChunkMask(idx, currentLoop) {
+        // Safe starting runway
+        if (idx <= 5) return [true, true, true, true];
+
+        // Continue a multi-chunk full-tunnel abyss gap (only when Loop >= 2 so bridge exists!)
+        if (forcedFullAbyssRemaining > 0) {
+          forcedFullAbyssRemaining--;
+          return [false, false, false, false];
+        }
+
+        // In Loop 2+, periodically insert widening full-tunnel abyss gaps (1 to 2 chunks wide)
+        // that require riding your solidified Cyan Crystal Bridge or high-timing jumps!
+        if (currentLoop >= 2 && idx - lastFullAbyssIdx >= 9 && Math.random() < 0.24) {
+          lastFullAbyssIdx = idx;
+          forcedFullAbyssRemaining = currentLoop >= 4 ? 2 : 1; // 2-3 total chunks (16-24 units!)
+          return [false, false, false, false];
+        }
+
+        // Otherwise 1, 2, or 3 walls open depending on loop difficulty
+        const mask = [true, true, true, true];
+        const openRoll = Math.random();
+        let numMissing = 0;
+        if (currentLoop === 1) {
+          numMissing = openRoll < 0.42 ? 0 : openRoll < 0.82 ? 1 : 2;
+        } else if (currentLoop === 2) {
+          numMissing = openRoll < 0.22 ? 0 : openRoll < 0.62 ? 1 : 2;
+        } else {
+          numMissing = openRoll < 0.14 ? 0 : openRoll < 0.45 ? 1 : openRoll < 0.8 ? 2 : 3;
+        }
+
+        const indices = [0, 1, 2, 3];
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = indices[i];
+          indices[i] = indices[j];
+          indices[j] = tmp;
+        }
+        for (let k = 0; k < numMissing; k++) {
+          mask[indices[k]] = false;
+        }
+        return mask;
+      }
+
+      function ensureChunksAround(playerZ, currentLoop) {
+        const currentIdx = Math.floor(-playerZ / CHUNK_LEN);
+        const minKeep = currentIdx - CHUNKS_BEHIND;
+        const maxNeeded = currentIdx + CHUNKS_AHEAD;
+
+        // Prune old chunks behind camera
+        for (const [idx, chunk] of chunks.entries()) {
+          if (idx < minKeep) {
+            scene.remove(chunk.group);
+            chunks.delete(idx);
+          }
+        }
+
+        // Generate upcoming chunks
+        while (highestChunkGenerated < maxNeeded) {
+          highestChunkGenerated++;
+          const idx = highestChunkGenerated;
+          const mask = decideChunkMask(idx, currentLoop);
+          const group = buildChunkMesh(mask);
+          group.position.z = -(idx + 0.5) * CHUNK_LEN;
+          scene.add(group);
+          chunks.set(idx, { mask, group });
+        }
+      }
+
+      function hasWallAt(z, dir) {
+        const idx = Math.floor(-z / CHUNK_LEN);
+        const chunk = chunks.get(idx);
+        if (!chunk) return idx < 0;
+        return chunk.mask[dir];
+      }
+
+      function resetTunnel() {
+        for (const chunk of chunks.values()) {
+          scene.remove(chunk.group);
+        }
+        chunks.clear();
+        highestChunkGenerated = -1;
+        lastFullAbyssIdx = -99;
+        forcedFullAbyssRemaining = 0;
+        ensureChunksAround(0, 1);
+      }
+
+      // =========================================================================
+      // 7. VOID STARFIELD / DATA MOTES (INSTANCED)
+      // =========================================================================
+      const MOTE_COUNT = 160;
+      const moteGeo = new THREE.OctahedronGeometry(0.11, 0);
+      const moteMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45,
+      });
+      const moteMesh = new THREE.InstancedMesh(moteGeo, moteMat, MOTE_COUNT);
+      moteMesh.frustumCulled = false;
+      scene.add(moteMesh);
+
+      const moteData = [];
+      for (let i = 0; i < MOTE_COUNT; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = TUNNEL_R + 2.2 + Math.random() * 14.0;
+        moteData.push({
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          z: -Math.random() * 150,
+          s: 0.5 + Math.random() * 1.4,
+        });
+      }
+
+      function updateVoidMotes(playerZ) {
+        for (let i = 0; i < MOTE_COUNT; i++) {
+          const m = moteData[i];
+          if (m.z > playerZ + 12) {
+            m.z -= 155;
+          }
+          _vec3A.set(m.x, m.y, m.z);
+          _quat.identity();
+          _scale.setScalar(m.s);
+          _mat4.compose(_vec3A, _quat, _scale);
+          moteMesh.setMatrixAt(i, _mat4);
+        }
+        moteMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 8. MOTION TRAIL PARTICLES & SHATTER PHYSICS POOLS
+      // =========================================================================
+      const TRAIL_COUNT = 96;
+      const trailGeo = new THREE.OctahedronGeometry(0.15, 0);
+      const trailMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const trailMesh = new THREE.InstancedMesh(trailGeo, trailMat, TRAIL_COUNT);
+      trailMesh.frustumCulled = false;
+      scene.add(trailMesh);
+
+      const trailPool = [];
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        trailPool.push({
+          active: false,
+          x: 0, y: 0, z: 0,
+          vx: 0, vy: 0, vz: 0,
+          life: 0, maxLife: 0.45,
+          isEcho: false,
+        });
+      }
+      let trailCursor = 0;
+
+      function spawnTrailParticle(x, y, z, isEcho) {
+        const p = trailPool[trailCursor];
+        trailCursor = (trailCursor + 1) % TRAIL_COUNT;
+        p.active = true;
+        p.x = x + (Math.random() - 0.5) * 0.16;
+        p.y = y + (Math.random() - 0.5) * 0.16;
+        p.z = z + 0.25;
+        p.vx = (Math.random() - 0.5) * 0.8;
+        p.vy = (Math.random() - 0.5) * 0.8;
+        p.vz = 2.0 + Math.random() * 1.5;
+        p.life = 0;
+        p.maxLife = isEcho ? 0.34 : 0.44;
+        p.isEcho = isEcho;
+      }
+
+      function updateTrailParticles(dt) {
+        for (let i = 0; i < TRAIL_COUNT; i++) {
+          const p = trailPool[i];
+          if (!p.active) {
+            _scale.setScalar(0);
+            _mat4.compose(_vec3A.set(0, 0, 100), _quat, _scale);
+            trailMesh.setMatrixAt(i, _mat4);
+            continue;
+          }
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            p.active = false;
+            _scale.setScalar(0);
+            _mat4.compose(_vec3A.set(0, 0, 100), _quat, _scale);
+            trailMesh.setMatrixAt(i, _mat4);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          const t = 1 - p.life / p.maxLife;
+          _vec3A.set(p.x, p.y, p.z);
+          _quat.identity();
+          _scale.set(t * 0.9, t * 0.9, t * 2.1);
+          _mat4.compose(_vec3A, _quat, _scale);
+          trailMesh.setMatrixAt(i, _mat4);
+          _color.setHex(p.isEcho ? 0xf43f5e : 0x22d3ee).multiplyScalar(t);
+          trailMesh.setColorAt(i, _color);
+        }
+        trailMesh.instanceMatrix.needsUpdate = true;
+        if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
+      }
+
+      // Crystalline Shatter Shards
+      const SHARD_COUNT = 36;
+      const shardGeo = new THREE.TetrahedronGeometry(0.24, 0);
+      const shardMat = new THREE.MeshPhysicalMaterial({
+        color: 0xa5f3fc,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 1.4,
+        roughness: 0.1,
+        metalness: 0.35,
+        clearcoat: 1.0,
+      });
+      const shardMesh = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_COUNT);
+      shardMesh.frustumCulled = false;
+      shardMesh.visible = false;
+      scene.add(shardMesh);
+
+      const shards = [];
+      for (let i = 0; i < SHARD_COUNT; i++) {
+        shards.push({
+          x: 0, y: 0, z: 0,
+          vx: 0, vy: 0, vz: 0,
+          rx: 0, ry: 0, rz: 0,
+          vrx: 0, vry: 0, vrz: 0,
+          s: 1,
+        });
+      }
+
+      function triggerShatterShards(ox, oy, oz, isEchoCrash) {
+        shardMat.color.setHex(isEchoCrash ? 0xfda4af : 0xa5f3fc);
+        shardMat.emissive.setHex(isEchoCrash ? 0xf43f5e : 0x06b6d4);
+        shardMesh.visible = true;
+        for (let i = 0; i < SHARD_COUNT; i++) {
+          const sh = shards[i];
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const spd = 7.5 + Math.random() * 14.0;
+          sh.x = ox + Math.sin(phi) * Math.cos(theta) * 0.25;
+          sh.y = oy + Math.sin(phi) * Math.sin(theta) * 0.25;
+          sh.z = oz + Math.cos(phi) * 0.25;
+          sh.vx = Math.sin(phi) * Math.cos(theta) * spd;
+          sh.vy = Math.sin(phi) * Math.sin(theta) * spd;
+          sh.vz = Math.cos(phi) * spd - 9.0;
+          sh.rx = Math.random() * Math.PI;
+          sh.ry = Math.random() * Math.PI;
+          sh.rz = Math.random() * Math.PI;
+          sh.vrx = (Math.random() - 0.5) * 14;
+          sh.vry = (Math.random() - 0.5) * 14;
+          sh.vrz = (Math.random() - 0.5) * 14;
+          sh.s = 0.55 + Math.random() * 1.1;
+        }
+      }
+
+      function updateShatterShards(dt, gx, gy) {
+        if (!shardMesh.visible) return;
+        for (let i = 0; i < SHARD_COUNT; i++) {
+          const sh = shards[i];
+          sh.vx += gx * 18.0 * dt;
+          sh.vy += gy * 18.0 * dt;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.z += sh.vz * dt;
+          sh.rx += sh.vrx * dt;
+          sh.ry += sh.vry * dt;
+          sh.rz += sh.vrz * dt;
+          _vec3A.set(sh.x, sh.y, sh.z);
+          _euler.set(sh.rx, sh.ry, sh.rz);
+          _quat.setFromEuler(_euler);
+          _scale.setScalar(sh.s);
+          _mat4.compose(_vec3A, _quat, _scale);
+          shardMesh.setMatrixAt(i, _mat4);
+        }
+        shardMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 9. TIMELINE RECORDING, CYAN CRYSTAL BRIDGE & PAST ECHO SYSTEM
+      // =========================================================================
+      let currentLoopSamples = [];
+      let activeBridgeData = null; // { samples: [{u,x,y,dir}], startZ, length }
+      let activeBridgeGroup = null;
+
+      const bridgeMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x67e8f9,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 1.05,
+        roughness: 0.12,
+        metalness: 0.25,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.86,
+      });
+
+      const bridgeEdgeMat = new THREE.LineBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.85,
+      });
+
+      function clearBridgeMesh() {
+        if (activeBridgeGroup) {
+          scene.remove(activeBridgeGroup);
+          activeBridgeGroup.traverse((child) => {
+            if (child.geometry) child.geometry.dispose();
+          });
+          activeBridgeGroup = null;
+        }
+        activeBridgeData = null;
+      }
+
+      function buildCrystalBridgeFromSamples(samples, startZ, length) {
+        clearBridgeMesh();
+        if (!samples || samples.length < 2) return;
+
+        // Resample into clean crystal segments (~36 planks across the 6s stretch)
+        const SEGMENTS = 36;
+        const segLen = (length / SEGMENTS) + 0.16;
+        const resampled = [];
+        for (let i = 0; i <= SEGMENTS; i++) {
+          const u = i / SEGMENTS;
+          const pt = sampleRecordedPath(samples, u);
+          resampled.push({ u, x: pt.x, y: pt.y, dir: pt.dir });
+        }
+
+        const group = new THREE.Group();
+        const plankGeo = new THREE.BoxGeometry(BRIDGE_WIDTH, 0.22, segLen);
+        const plankEdges = new THREE.EdgesGeometry(plankGeo);
+
+        for (let i = 0; i < SEGMENTS; i++) {
+          const a = resampled[i];
+          const b = resampled[i + 1];
+          const mx = (a.x + b.x) * 0.5;
+          const my = (a.y + b.y) * 0.5;
+          const mz = startZ - ((a.u + b.u) * 0.5) * length;
+
+          const angle = a.dir * (Math.PI / 2);
+          const gx = Math.sin(angle);
+          const gy = -Math.cos(angle);
+
+          // Offset plank slightly beneath orb bottom so orb rests cleanly on top of crystal
+          const plank = new THREE.Mesh(plankGeo, bridgeMaterial);
+          plank.position.set(mx + gx * (ORB_R + 0.11), my + gy * (ORB_R + 0.11), mz);
+          plank.rotation.z = angle;
+
+          // Tilt pitch smoothly to connect elevation jumps
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const tx = Math.cos(angle);
+          const ty = Math.sin(angle);
+          const dUp = -(dx * gx + dy * gy);
+          const dLat = dx * tx + dy * ty;
+          plank.rotation.x = Math.atan2(dUp, length / SEGMENTS);
+          plank.rotation.y = -Math.atan2(dLat, length / SEGMENTS);
+
+          const edges = new THREE.LineSegments(plankEdges, bridgeEdgeMat);
+          plank.add(edges);
+          group.add(plank);
+        }
+
+        scene.add(group);
+        activeBridgeGroup = group;
+        activeBridgeData = {
+          samples: resampled,
+          startZ,
+          length,
+        };
+      }
+
+      function sampleRecordedPath(samples, u) {
+        if (!samples || samples.length === 0) return { x: 0, y: -TUNNEL_R + ORB_R, dir: 0 };
+        const clamped = Math.max(0, Math.min(1, u));
+        const fIdx = clamped * (samples.length - 1);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(samples.length - 1, i0 + 1);
+        const alpha = fIdx - i0;
+        const s0 = samples[i0];
+        const s1 = samples[i1];
+        return {
+          x: s0.x + (s1.x - s0.x) * alpha,
+          y: s0.y + (s1.y - s0.y) * alpha,
+          dir: alpha < 0.5 ? s0.dir : s1.dir,
+        };
+      }
+
+      // =========================================================================
+      // 10. GAME STATE, PHYSICS & INPUT
+      // =========================================================================
+      const game = {
+        mode: STATE.TITLE,
+        px: 0,
+        py: -TUNNEL_R + ORB_R,
+        pz: 0,
+        vx: 0,
+        vy: 0,
+        rotSteps: 0,
+        camRoll: 0,
+        camX: 0,
+        camY: 0,
+        camShake: 0,
+        grounded: true,
+        coyoteTimer: 0,
+        jumpBuffer: 0,
+        speed: BASE_SPEED,
+        score: 0,
+        loopMult: 1,
+        loopTimer: 0,
+        runTime: 0,
+        shatterTimer: 0,
+        gameoverAt: 0,
+        shockwaveTimer: 0,
+        trailEmitAcc: 0,
+        echoPos: { x: 0, y: 0, z: 0, active: false },
+      };
+
+      function getBasis(steps) {
+        const dir = ((steps % 4) + 4) % 4;
+        const angle = dir * (Math.PI / 2);
+        return {
+          dir,
+          gx: Math.sin(angle),
+          gy: -Math.cos(angle),
+          tx: Math.cos(angle),
+          ty: Math.sin(angle),
+        };
+      }
+
+      function startRun() {
+        audio.ensureContext();
+        game.mode = STATE.PLAYING;
+        game.px = 0;
+        game.py = -TUNNEL_R + ORB_R;
+        game.pz = 0;
+        game.vx = 0;
+        game.vy = 0;
+        game.rotSteps = 0;
+        game.camRoll = 0;
+        game.camX = 0;
+        game.camY = 0;
+        game.camShake = 0;
+        game.grounded = true;
+        game.coyoteTimer = 0.12;
+        game.jumpBuffer = 0;
+        game.speed = BASE_SPEED;
+        game.score = 0;
+        game.loopMult = 1;
+        game.loopTimer = 0;
+        game.runTime = 0;
+        game.shatterTimer = 0;
+        game.shockwaveTimer = 0;
+        game.echoPos.active = false;
+
+        currentLoopSamples = [];
+        clearBridgeMesh();
+        resetTunnel();
+
+        playerGroup.visible = true;
+        echoGroup.visible = false;
+        echoPointLight.intensity = 0;
+        shardMesh.visible = false;
+        contactShadow.visible = true;
+        shockwaveRing.visible = false;
+
+        for (let i = 0; i < TRAIL_COUNT; i++) trailPool[i].active = false;
+
+        titleOverlayEl.classList.add('is-hidden');
+        gameoverOverlayEl.classList.add('is-hidden');
+        hudEl.classList.remove('is-hidden');
+        touchHintsEl.classList.add('visible');
+
+        updateHud();
+        audio.setHumLevel(true, 0);
+      }
+
+      function triggerRotate(deltaSteps) {
+        if (game.mode !== STATE.PLAYING) return;
+        game.rotSteps += deltaSteps;
+        game.grounded = false;
+        audio.playRotateWhoosh(deltaSteps);
+      }
+
+      function triggerJump() {
+        if (game.mode !== STATE.PLAYING) return;
+        game.jumpBuffer = 0.13;
+      }
+
+      function triggerCrash(reasonText, isEchoCrash) {
+        if (game.mode !== STATE.PLAYING) return;
+        game.mode = STATE.SHATTER;
+        game.shatterTimer = 0;
+        game.camShake = 0.55;
+        playerGroup.visible = false;
+        contactShadow.visible = false;
+        audio.setHumLevel(false, 0);
+        audio.playShatter();
+        triggerShatterShards(game.px, game.py, game.pz, isEchoCrash);
+        crashReasonEl.textContent = reasonText;
+      }
+
+      function finishGameOver() {
+        game.mode = STATE.GAMEOVER;
+        game.gameoverAt = performance.now();
+        const finalInt = Math.floor(game.score);
+        let isNewBest = false;
+        if (finalInt > bestScore) {
+          bestScore = finalInt;
+          isNewBest = true;
+          try {
+            localStorage.setItem(STORAGE_KEY, String(bestScore));
+          } catch (_) {}
+          syncBestDisplay();
+        }
+        finalScoreEl.textContent = String(finalInt);
+        finalMultEl.textContent = 'x' + game.loopMult;
+        finalBestEl.textContent = String(bestScore);
+        newBestNoteEl.style.display = isNewBest ? 'block' : 'none';
+        hudEl.classList.add('is-hidden');
+        touchHintsEl.classList.remove('visible');
+        gameoverOverlayEl.classList.remove('is-hidden');
+      }
+
+      function performTimelineShift() {
+        game.loopTimer -= LOOP_DURATION;
+        game.loopMult += 1;
+        game.speed = Math.min(MAX_SPEED, BASE_SPEED + (game.loopMult - 1) * 2.6);
+
+        // Solidify previous 6s path into upcoming cyan crystal bridge
+        const nextBridgeLength = game.speed * LOOP_DURATION;
+        buildCrystalBridgeFromSamples(currentLoopSamples, game.pz, nextBridgeLength);
+        currentLoopSamples = [];
+
+        // Activate shockwave & chime
+        game.shockwaveTimer = 0.001;
+        shockwaveRing.visible = true;
+        shockwaveRing.position.set(game.px, game.py, game.pz - 1.5);
+        shockwaveRing.scale.setScalar(0.6);
+
+        echoGroup.visible = true;
+        echoPointLight.intensity = 2.6;
+
+        shiftFlashEl.classList.add('active');
+        shiftCalloutEl.textContent = `TIMELINE SHIFT · x${game.loopMult}`;
+        shiftCalloutEl.classList.add('active');
+        setTimeout(() => {
+          shiftFlashEl.classList.remove('active');
+        }, 120);
+        setTimeout(() => {
+          shiftCalloutEl.classList.remove('active');
+        }, 1250);
+
+        audio.playTimelineShift(game.loopMult);
+      }
+
+      function updateHud() {
+        scoreEl.textContent = String(Math.floor(game.score));
+        multEl.textContent = 'x' + game.loopMult;
+        const remaining = Math.max(0, LOOP_DURATION - game.loopTimer);
+        shiftTimerEl.textContent = remaining.toFixed(1) + 's';
+        const pct = Math.min(100, Math.max(0, (game.loopTimer / LOOP_DURATION) * 100));
+        shiftFillEl.style.width = pct.toFixed(1) + '%';
+      }
+
+      // Keyboard input
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        if (e.code === 'KeyM') {
+          audio.toggleMute();
+          return;
+        }
+        if (game.mode === STATE.TITLE) {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            startRun();
+          }
+          return;
+        }
+        if (game.mode === STATE.GAMEOVER) {
+          if ((e.code === 'Space' || e.code === 'Enter') && performance.now() - game.gameoverAt > 300) {
+            e.preventDefault();
+            startRun();
+          }
+          return;
+        }
+        if (game.mode === STATE.PLAYING) {
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+            e.preventDefault();
+            triggerRotate(-1);
+          } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+            e.preventDefault();
+            triggerRotate(1);
+          } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            triggerJump();
+          }
+        }
+      });
+
+      // Touch / Pointer input on upper WebGL stage
+      stageEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button') || e.target.closest('.overlay:not(.is-hidden)')) return;
+        if (game.mode !== STATE.PLAYING) return;
+        const rect = stageEl.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        if (nx < 0.30) {
+          triggerRotate(-1);
+        } else if (nx > 0.70) {
+          triggerRotate(1);
+        } else {
+          triggerJump();
+        }
+      });
+
+      startBtn.addEventListener('click', startRun);
+      restartBtn.addEventListener('click', () => {
+        if (performance.now() - game.gameoverAt > 180) startRun();
+      });
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.toggleMute();
+      });
+
+      // =========================================================================
+      // 11. MAIN SIMULATION & RENDER LOOP (Software WebGL Paced)
+      // =========================================================================
+      function stepGameplay(dt) {
+        game.runTime += dt;
+        if (game.runTime > 4.2) {
+          touchHintsEl.classList.remove('visible');
+        }
+
+        // Advance timeline loop
+        game.loopTimer += dt;
+        if (game.loopTimer >= LOOP_DURATION) {
+          performTimelineShift();
+        }
+
+        // Forward movement & score
+        const prevZ = game.pz;
+        game.pz -= game.speed * dt;
+        const dist = prevZ - game.pz;
+        game.score += dist * 1.8 * game.loopMult;
+
+        ensureChunksAround(game.pz, game.loopMult);
+
+        const basis = getBasis(game.rotSteps);
+        const { dir, gx, gy, tx, ty } = basis;
+
+        // Lateral spring toward wall centerline + gravity
+        const localX = game.px * tx + game.py * ty;
+        const vT = game.vx * tx + game.vy * ty;
+        const accelT = -localX * 26.0 - vT * 9.0;
+
+        game.vx += (gx * GRAVITY + tx * accelT) * dt;
+        game.vy += (gy * GRAVITY + ty * accelT) * dt;
+
+        // Jump handling with coyote time & jump buffer
+        if (game.grounded) {
+          game.coyoteTimer = 0.11;
+        } else {
+          game.coyoteTimer = Math.max(0, game.coyoteTimer - dt);
+        }
+        if (game.jumpBuffer > 0) {
+          game.jumpBuffer = Math.max(0, game.jumpBuffer - dt);
+          if (game.coyoteTimer > 0) {
+            // Cancel velocity toward floor and launch upward (-g)
+            const vG = game.vx * gx + game.vy * gy;
+            game.vx -= gx * vG;
+            game.vy -= gy * vG;
+            game.vx -= gx * JUMP_VEL;
+            game.vy -= gy * JUMP_VEL;
+            game.grounded = false;
+            game.coyoteTimer = 0;
+            game.jumpBuffer = 0;
+            audio.playJump();
+          }
+        }
+
+        // Integrate XY
+        game.px += game.vx * dt;
+        game.py += game.vy * dt;
+
+        const wasGrounded = game.grounded;
+        game.grounded = false;
+        let landedOnBridge = false;
+
+        const floorDot = game.px * gx + game.py * gy;
+        const vTowardFloor = game.vx * gx + game.vy * gy;
+        const newLocalX = game.px * tx + game.py * ty;
+
+        // 1. Check Cyan Crystal Bridge surface collision
+        if (activeBridgeData) {
+          const u = (activeBridgeData.startZ - game.pz) / activeBridgeData.length;
+          if (u >= 0 && u <= 1) {
+            const bPt = sampleRecordedPath(activeBridgeData.samples, u);
+            const bridgeDotG = bPt.x * gx + bPt.y * gy;
+            const bridgeLocalX = bPt.x * tx + bPt.y * ty;
+            if (
+              Math.abs(newLocalX - bridgeLocalX) <= BRIDGE_WIDTH * 0.5 + 0.32 &&
+              floorDot >= bridgeDotG - 0.1 &&
+              floorDot <= bridgeDotG + 0.95 &&
+              vTowardFloor >= -1.2
+            ) {
+              const correction = floorDot - bridgeDotG;
+              game.px -= gx * correction;
+              game.py -= gy * correction;
+              game.vx -= gx * vTowardFloor;
+              game.vy -= gy * vTowardFloor;
+              game.grounded = true;
+              landedOnBridge = true;
+              game.score += dt * 25 * game.loopMult; // Bonus for riding solidified path
+            }
+          }
+        }
+
+        // 2. Check Solid Tunnel Floor Wall collision
+        if (!game.grounded && hasWallAt(game.pz, dir)) {
+          const surfaceDot = TUNNEL_R - ORB_R;
+          if (
+            Math.abs(newLocalX) <= TUNNEL_R + 0.25 &&
+            floorDot >= surfaceDot &&
+            floorDot <= TUNNEL_R + 0.72 &&
+            vTowardFloor >= -0.5
+          ) {
+            const correction = floorDot - surfaceDot;
+            game.px -= gx * correction;
+            game.py -= gy * correction;
+            game.vx -= gx * vTowardFloor;
+            game.vy -= gy * vTowardFloor;
+            game.grounded = true;
+          }
+        }
+
+        if (game.grounded && !wasGrounded) {
+          audio.playLand(landedOnBridge);
+        }
+
+        // 3. Soft containment against solid ceiling / side walls (prevent clipping through glass)
+        for (let od = 0; od < 4; od++) {
+          if (od === dir) continue;
+          if (!hasWallAt(game.pz, od)) continue;
+          const ob = getBasis(od);
+          const dot = game.px * ob.gx + game.py * ob.gy;
+          const vOut = game.vx * ob.gx + game.vy * ob.gy;
+          const limit = TUNNEL_R - ORB_R;
+          if (dot > limit && dot < TUNNEL_R + 0.65 && vOut > 0) {
+            game.px -= ob.gx * (dot - limit);
+            game.py -= ob.gy * (dot - limit);
+            game.vx -= ob.gx * vOut * 1.15;
+            game.vy -= ob.gy * vOut * 1.15;
+          }
+        }
+
+        // 4. Abyss Fall Detection
+        if (Math.hypot(game.px, game.py) > TUNNEL_R + 2.6 || floorDot > TUNNEL_R + 2.4) {
+          triggerCrash('Fell into the abyss', false);
+          return;
+        }
+
+        // 5. Record current sample for next Timeline Shift
+        currentLoopSamples.push({
+          u: game.loopTimer / LOOP_DURATION,
+          x: game.px,
+          y: game.py,
+          dir,
+        });
+
+        // 6. Update Past Echo replay & check Echo Collision
+        if (activeBridgeData) {
+          const uEcho = 0.25 + 0.72 * (game.loopTimer / LOOP_DURATION);
+          if (uEcho <= 1.0) {
+            const ePt = sampleRecordedPath(activeBridgeData.samples, uEcho);
+            const ez = activeBridgeData.startZ - uEcho * activeBridgeData.length;
+            game.echoPos.x = ePt.x;
+            game.echoPos.y = ePt.y;
+            game.echoPos.z = ez;
+            game.echoPos.active = true;
+
+            echoGroup.visible = true;
+            echoGroup.position.set(ePt.x, ePt.y, ez);
+            echoGroup.userData.ring1.rotation.z -= dt * 3.8;
+            echoGroup.userData.ring1.rotation.x += dt * 2.1;
+            echoGroup.userData.ring2.rotation.y += dt * 4.2;
+            echoPointLight.position.set(ePt.x, ePt.y, ez);
+
+            // Trail from Past Echo
+            if (Math.random() < 0.55) {
+              spawnTrailParticle(ePt.x, ePt.y, ez, true);
+            }
+
+            // Past Echo collision check!
+            const dx = game.px - ePt.x;
+            const dy = game.py - ePt.y;
+            const dz = game.pz - ez;
+            if (dx * dx + dy * dy + dz * dz < (ORB_R * 1.92) ** 2) {
+              triggerCrash('Collided with your Past Echo', true);
+              return;
+            }
+          }
+        }
+
+        // Update Contact Shadow directly beneath orb on current floor
+        const wallOpen = !hasWallAt(game.pz, dir);
+        if (landedOnBridge || !wallOpen) {
+          contactShadow.visible = true;
+          const targetDot = landedOnBridge ? floorDot + ORB_R : TUNNEL_R - 0.03;
+          contactShadow.position.set(
+            game.px + gx * Math.max(0, targetDot - floorDot),
+            game.py + gy * Math.max(0, targetDot - floorDot),
+            game.pz
+          );
+          contactShadow.rotation.set(-Math.PI / 2, 0, 0);
+          // Orient flush with floor normal
+          _vec3A.set(0, 0, 1);
+          _vec3B.set(-gx, -gy, 0).normalize();
+          contactShadow.quaternion.setFromUnitVectors(_vec3A, _vec3B);
+          const heightAbove = Math.max(0, (TUNNEL_R - ORB_R) - floorDot);
+          contactShadow.material.opacity = Math.max(0.14, 0.58 - heightAbove * 0.08);
+        } else {
+          contactShadow.visible = false;
+        }
+
+        // Emit player trail particles
+        game.trailEmitAcc += dt;
+        if (game.trailEmitAcc >= 0.018) {
+          game.trailEmitAcc = 0;
+          spawnTrailParticle(game.px, game.py, game.pz, false);
+        }
+
+        // Speed audio hum
+        audio.setHumLevel(true, (game.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED));
+        updateHud();
+      }
+
+      function updateVisuals(dt, elapsed) {
+        // Animate player orb sub-parts
+        playerGroup.position.set(game.px, game.py, game.pz);
+        playerGroup.userData.ring1.rotation.z += dt * 2.8;
+        playerGroup.userData.ring1.rotation.y += dt * 1.9;
+        playerGroup.userData.ring2.rotation.x -= dt * 3.4;
+        playerGroup.userData.core.rotation.y += dt * 2.2;
+        playerPointLight.position.set(game.px, game.py, game.pz + 1.2);
+
+        // Shockwave ring expansion
+        if (game.shockwaveTimer > 0) {
+          game.shockwaveTimer += dt;
+          const p = game.shockwaveTimer / 0.55;
+          if (p >= 1) {
+            game.shockwaveTimer = 0;
+            shockwaveRing.visible = false;
+          } else {
+            shockwaveRing.position.z = game.pz - 1.5;
+            shockwaveRing.scale.setScalar(0.6 + p * 8.5);
+            shockwaveRing.material.opacity = (1 - p) * 0.85;
+          }
+        }
+
+        // Smooth 90-degree camera roll & damped tracking
+        const targetRoll = game.rotSteps * (Math.PI / 2);
+        game.camRoll = THREE.MathUtils.damp(game.camRoll, targetRoll, 11.5, dt);
+
+        if (game.mode === STATE.TITLE) {
+          // Gentle demo glide in title background
+          game.pz -= 12.0 * dt;
+          ensureChunksAround(game.pz, 1);
+          const demoRoll = Math.sin(elapsed * 0.35) * 0.28;
+          camera.position.set(Math.sin(elapsed * 0.4) * 0.6, -0.4, game.pz + 6.8);
+          camera.rotation.set(-0.08, 0, demoRoll);
+          playerGroup.position.set(0, -TUNNEL_R + ORB_R, game.pz);
+          playerPointLight.position.set(0, -TUNNEL_R + 1.2, game.pz + 1.0);
+          contactShadow.position.set(0, -TUNNEL_R + 0.03, game.pz);
+          contactShadow.rotation.set(-Math.PI / 2, 0, 0);
+        } else {
+          const basis = getBasis(game.rotSteps);
+          const desiredCamX = game.px * 0.45 - basis.gx * 1.45;
+          const desiredCamY = game.py * 0.45 - basis.gy * 1.45;
+          game.camX = THREE.MathUtils.damp(game.camX, desiredCamX, 8.5, dt);
+          game.camY = THREE.MathUtils.damp(game.camY, desiredCamY, 8.5, dt);
+
+          let shakeX = 0, shakeY = 0;
+          if (game.camShake > 0) {
+            game.camShake = Math.max(0, game.camShake - dt * 1.4);
+            shakeX = (Math.random() - 0.5) * game.camShake * 0.7;
+            shakeY = (Math.random() - 0.5) * game.camShake * 0.7;
+          }
+
+          const camBack = game.mode === STATE.SHATTER || game.mode === STATE.GAMEOVER ? 8.2 : 6.4;
+          camera.position.set(game.camX + shakeX, game.camY + shakeY, game.pz + camBack);
+
+          // Roll camera around Z while pitching slightly downward into the tunnel
+          _euler.set(-0.1, 0, game.camRoll, 'ZXY');
+          camera.quaternion.setFromEuler(_euler);
+
+          // Speed FOV widening
+          const speedFactor = (game.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
+          const targetFov = 72 + speedFactor * 11 + (game.shockwaveTimer > 0 ? 4 : 0);
+          if (Math.abs(camera.fov - targetFov) > 0.05) {
+            camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 8, dt);
+            camera.updateProjectionMatrix();
+          }
+        }
+
+        updateVoidMotes(game.pz);
+        updateTrailParticles(dt);
+      }
+
+      // Initial tunnel setup for title backdrop
+      resetTunnel();
+
+      // Pre-warm shaders once on GPU devices
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+
+      // Responsive ResizeObserver locked to #game-stage
+      function resizeViewport() {
+        const w = stageEl.clientWidth || 1;
+        const h = stageEl.clientHeight || 1;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+      const ro = new ResizeObserver(resizeViewport);
+      ro.observe(stageEl);
+      window.addEventListener('resize', resizeViewport);
+      resizeViewport();
+
+      // Frame loop with software-WebGL pacing
+      const clock = new THREE.Clock();
+      let frameId = 0;
+
+      function afterDraw(cb) {
+        const gl = renderer.getContext();
+        if (!gl || !gl.fenceSync) {
+          frameId = window.setTimeout(cb, 80);
+          return;
+        }
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      }
+
+      function tick() {
+        const rawDt = Math.min(clock.getDelta(), 0.06);
+        const elapsed = clock.elapsedTime;
+
+        if (game.mode === STATE.PLAYING) {
+          // Fixed substeps for rock-solid collision at all framerates
+          let remaining = rawDt;
+          while (remaining > 0.0001) {
+            const sub = Math.min(remaining, 0.016);
+            stepGameplay(sub);
+            if (game.mode !== STATE.PLAYING) break;
+            remaining -= sub;
+          }
+          updateVisuals(rawDt, elapsed);
+        } else if (game.mode === STATE.SHATTER) {
+          game.shatterTimer += rawDt;
+          // Dramatic slow-motion shatter physics (0.22x time dilation)
+          const slowDt = rawDt * 0.22;
+          game.pz -= game.speed * slowDt * 0.35;
+          const basis = getBasis(game.rotSteps);
+          updateShatterShards(slowDt, basis.gx, basis.gy);
+          updateVisuals(rawDt, elapsed);
+          if (game.shatterTimer >= 1.15) {
+            finishGameOver();
+          }
+        } else if (game.mode === STATE.GAMEOVER) {
+          const basis = getBasis(game.rotSteps);
+          updateShatterShards(rawDt * 0.25, basis.gx, basis.gy);
+          updateVisuals(rawDt, elapsed);
+        } else {
+          updateVisuals(rawDt, elapsed);
+        }
+
+        renderer.render(scene, camera);
+
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+      }
+
+      tick();
+
+      window.addEventListener('beforeunload', () => {
+        cancelAnimationFrame(frameId);
+        clearTimeout(frameId);
+        ro.disconnect();
+        renderer.dispose();
+      });
+    </script>
+  </body>
+</html>

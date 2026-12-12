@@ -1,0 +1,6 @@
+{
+  "name": "ECHOSHIFT 3D",
+  "description": "An endless 3D tunnel parkour game with 90-degree world rotation, 6-second timeline crystal bridges, and past-echo avoidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
